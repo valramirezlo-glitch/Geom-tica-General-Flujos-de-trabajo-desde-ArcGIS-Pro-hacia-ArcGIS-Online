@@ -1,0 +1,166 @@
+---
+title: "Taller 34: Flujos de trabajo desde ArcGIS Pro hacia ArcGIS Online"
+author: "Valentina Ramírez"
+date: "2026-05-25"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    toc-title: "Contenido"
+    number-sections: true
+    theme: cosmo
+    self-contained: true
+  pdf:
+    toc: true
+    number-sections: true
+    geometry: margin=2.5cm
+    fontsize: 11pt
+lang: es
+---
+
+# Introducción
+
+El presente taller establece las competencias técnicas para la migración de flujos de trabajo cartográficos desde entornos de escritorio hacia plataformas en la nube. Se abordó la estructuración de bases de datos espaciales, la optimización de simbología dependiente de la escala y la publicación diferenciada de servicios de entidades (*Web Feature Layers*) y servicios de teselas vectoriales (*Vector Tile Layers*). El ejercicio concluye con la integración de estos componentes en un mapa web operativo dentro de ArcGIS Online.
+
+## Recursos publicados
+
+| Recurso | URL |
+|---|---|
+| Mapa Web Final | [Ver mapa](https://unalmed.maps.arcgis.com/home/item.html?id=d38f57699c134222872b83b70a752ef3) |
+| Instant App (Sidebar) | [Ver aplicación](https://unalmed.maps.arcgis.com/apps/instant/sidebar/index.html?appid=2a4ca9be40244b6fbe845e11a42b09c8) |
+| Repositorio GitHub | [Ver repositorio](https://github.com/valramirezlo-glitch/Geom-tica-General-Flujos-de-trabajo-desde-ArcGIS-Pro-hacia-ArcGIS-Online) |
+
+---
+
+# Procedimiento metodológico
+
+## Parte 1: Inicialización del proyecto y entorno local
+
+Se creó la estructura de directorios del proyecto mediante PowerShell y se inicializó un nuevo proyecto en ArcGIS Pro (versión 3.0) usando la plantilla *Map*. El proyecto fue nombrado `taller_cartografia_web` y almacenado en la ruta local del equipo.
+
+La geodatabase `colombia_formatos.gdb` fue vinculada desde el panel *Catalog* mediante la opción *Add Database*, permitiendo el acceso a las capas vectoriales: `departamentos`, `poblaciones`, `drenajes` y `drenajes_doble`. Se crearon dos mapas independientes: `Mapa_Base` (destinado a la publicación de teselas vectoriales) y `Mapa_Operativo` (destinado a la publicación del Feature Layer).
+
+La conexión al portal institucional se realizó desde *Project → Portals*, registrando la URL `https://unalmed.maps.arcgis.com/` y estableciéndola como portal activo.
+
+## Parte 2: Configuración cartográfica y sistema de referencia
+
+### Definición del CRS
+
+El sistema de referencia de coordenadas del `Mapa_Base` fue configurado como **MAGNA-SIRGAS / Origen Nacional (EPSG:9377)**, el cual garantiza precisión geodésica para el territorio colombiano al utilizar el elipsoide GRS80 ajustado a la red pasiva SIRGAS.
+
+![Panel de propiedades CRS en ArcGIS Pro mostrando EPSG:9377](imagenes/01_crs_configuration.png)
+
+### Capas base y simbología
+
+Se agregaron al `Mapa_Base` las capas `departamentos` y `drenajes`. La simbología fue configurada de la siguiente manera:
+
+- **Departamentos:** relleno gris claro (`#E0E0E0`), borde gris oscuro (`#404040`), transparencia del 10%.
+- **Drenajes:** color azul claro (`#4A90E2`), grosor de línea 1-2 puntos, transparencia del 50%.
+
+El etiquetado de departamentos se configuró con el campo `ADEP_NOMBR`, fuente Arial 10pt bold, visible únicamente a escala 1:1,000,000 y más detallada.
+
+![Simbología del Mapa_Base con rangos de escala configurados](imagenes/02_mapa_base_simbologia.png)
+
+### Configuración de rangos de escala
+
+Para la capa `drenajes` se estableció un rango de escala mínimo de 1:250,000, de forma que la capa solo sea visible al realizar acercamientos regionales o locales. Esta decisión responde a criterios de legibilidad cartográfica, dado que a escalas nacionales la densidad de la red hídrica genera saturación visual.
+
+## Parte 3: Publicación de capas web operativas (Feature Layer)
+
+La capa `poblaciones` fue añadida al `Mapa_Operativo` con simbología de círculo rojo (`#E74C3C`), tamaño 8 puntos y opacidad del 100%. La publicación se realizó mediante *Share → Web Layer → Publish Web Layer*, con los siguientes parámetros:
+
+- **Name:** `colombia_poblaciones_ramirez_valentina`
+- **Layer Type:** Feature
+- **Folder:** `taller_cartografia_web`
+- **Sharing Level:** Everyone (public)
+
+Se habilitaron las propiedades operacionales: *Approve for Public Data Collection*, *Enable Sync*, *Enable Append*, *Export Data* y el servicio **WFS** para interoperabilidad con plataformas externas.
+
+![Panel de configuración Share As Web Layer antes de publicar](imagenes/03_share_as_web_layer.png)
+
+## Parte 4: Publicación de teselas vectoriales (Vector Tile Layer)
+
+Desde el `Mapa_Base` se publicó un *Vector Tile Layer* con los siguientes parámetros:
+
+- **Name:** `mapa_base_colombia_ramirez_valentina`
+- **Layer Type:** Vector Tile (con Feature complementario)
+- **Tiling Scheme:** Nivel mínimo 5 (escala global) — Nivel máximo 17 (nivel de calle)
+- **Sharing Level:** Everyone (public)
+
+Durante el análisis previo a la publicación se identificó una advertencia (código 24078) relacionada con la presencia del *Mapa Topográfico Mundial* (basemap de Esri), incompatible con el empaquetado vectorial. Esta capa fue eliminada del mapa antes de proceder con la publicación exitosa.
+
+## Parte 5: Integración en ArcGIS Online y creación del mapa web final
+
+Una vez verificadas las capas publicadas en la sección *Content* de ArcGIS Online, se procedió a construir el mapa web final en *Map Viewer*:
+
+![Verificación de capas publicadas en ArcGIS Online](imagenes/04_arcgis_online_content.png)
+
+1. El *Vector Tile Layer* fue añadido y movido al **Basemap** mediante la opción *Move to Basemap*.
+2. El *Feature Layer* `colombia_poblaciones_ramirez_valentina` fue añadido como capa operativa.
+3. Se configuraron los pop-ups ocultando campos técnicos (`OBJECTID`, `Shape_Length`, `Shape_Area`) y renombrando campos de visualización.
+4. El mapa fue guardado como `Mapa_Web_Integrado_Ramirez_Valentina`, compartido públicamente y publicado como **Instant App** (plantilla Sidebar).
+
+![Mapa web final en Map Viewer con pop-up abierto](imagenes/05_mapa_web_final_popup.png)
+
+---
+
+# Cuestionario de evaluación y análisis
+
+## Pregunta 1
+**¿Qué ventajas mecánicas y de rendimiento ofrece el formato de teselas vectoriales (*Vector Tiles*) en comparación con servicios tradicionales de teselas ráster (WMS) al desplegar cartografía base en dispositivos móviles y navegadores web?**
+
+Los *Vector Tile Layers* presentan ventajas estructurales significativas frente a las teselas ráster en tres dimensiones principales:
+
+**Tamaño de paquetes de datos:** Las teselas vectoriales transmiten geometrías y atributos en formato binario comprimido (PBF/MVT), con tamaños típicos entre 5 y 50 KB por tesela, frente a imágenes PNG/JPEG de 100-500 KB en servicios WMS. Esta diferencia reduce drásticamente el consumo de ancho de banda en conexiones móviles de baja velocidad.
+
+**Escalabilidad de estilos:** La simbología en teselas vectoriales se define mediante hojas de estilo JSON aplicadas en el cliente (navegador o app), lo que permite modificar colores, tipografías y visibilidad de capas sin regenerar los datos del servidor. En WMS, cualquier cambio estético requiere una nueva solicitud al servidor y la regeneración de imágenes.
+
+**Compatibilidad con resoluciones variables:** Las geometrías vectoriales se renderizan en el dispositivo del usuario, adaptándose automáticamente a pantallas de alta densidad (Retina, 4K) sin pérdida de calidad. Las teselas ráster, al ser imágenes fijas, presentan pixelado en pantallas de alta resolución. Adicionalmente, las teselas vectoriales se cachean bajo el esquema Web Mercator (EPSG:3857), permitiendo interpolación fluida entre niveles de zoom sin solicitudes adicionales al servidor.
+
+## Pregunta 2
+**Explique la transformación que sufren los datos geoespaciales locales (shapefile/geodatabase) al ser publicados como una *Hosted Feature Layer* en la infraestructura cloud de ArcGIS Online.**
+
+Al publicar una capa desde una geodatabase local (.gdb) como *Hosted Feature Layer*, los datos experimentan las siguientes transformaciones:
+
+**Almacenamiento de geometrías:** Las geometrías originales, almacenadas en formato binario propietario de Esri (FGDB), son migradas a una base de datos relacional espacial en la nube (ArcGIS Data Store, basado en PostgreSQL con PostGIS). Las coordenadas se reproyectan automáticamente al sistema Web Mercator (EPSG:3857) para su visualización, aunque el servicio REST expone los datos en el CRS original si se solicita explícitamente.
+
+**Proyecciones:** Independientemente del CRS local (en este caso MAGNA-SIRGAS EPSG:9377), el servicio de entidades publica los datos en WGS84 geográfico (EPSG:4326) como sistema de almacenamiento canónico en ArcGIS Online, con transformación dinámica a Web Mercator para renderizado.
+
+**Tablas de atributos:** Los campos y tipos de datos son mapeados a tipos compatibles con el servicio REST de ArcGIS: los campos de texto se convierten a `esriFieldTypeString`, los enteros a `esriFieldTypeInteger` y las geometrías se indexan espacialmente. Se añaden automáticamente campos del sistema como `OBJECTID` (identificador único numérico) y `GlobalID` (UUID para sincronización).
+
+## Pregunta 3
+**Justifique técnicamente la selección del rango de escalas implementado en la Parte 2 para la capa de drenajes (1:250,000). ¿Cómo afecta la densidad de vértices y el solapamiento de etiquetas a la velocidad de transferencia en conexiones móviles de baja velocidad?**
+
+La restricción de visibilidad de la capa `drenajes` a escalas iguales o más detalladas que 1:250,000 responde a dos criterios técnicos fundamentales:
+
+**Densidad de vértices y carga de transferencia:** La red hídrica colombiana contiene miles de segmentos con alta densidad de vértices. A escalas nacionales (1:5,000,000 o menores), la totalidad de estos vértices es transferida al cliente sin aportar información cartográficamente legible, incrementando innecesariamente el volumen de datos transmitidos. Al restringir la visibilidad, el servidor omite esta capa en las solicitudes de teselas a escalas pequeñas, reduciendo el payload de cada respuesta.
+
+**Solapamiento de etiquetas:** A escalas pequeñas, los algoritmos de posicionamiento de etiquetas (Maplex en ArcGIS Pro) deben resolver miles de conflictos de solapamiento entre nombres de ríos y quebradas, incrementando el tiempo de procesamiento en el servidor y generando mapas visualmente saturados. La restricción de escala elimina este problema computacional en los niveles de zoom donde la red hídrica no aporta valor cartográfico.
+
+**Impacto en conexiones de baja velocidad:** En redes móviles 3G/4G con latencia variable, la omisión de capas complejas a escalas globales reduce el tiempo de carga inicial del mapa entre un 40-60%, mejorando la experiencia del usuario en dispositivos con conectividad limitada.
+
+## Pregunta 4
+**En el contexto de la interoperabilidad, explique cómo el uso de sistemas de referencia estándar (MAGNA-SIRGAS para almacenamiento local frente a Web Mercator en servicios web) facilita la integración con terceras plataformas.**
+
+La dualidad MAGNA-SIRGAS (almacenamiento local) / Web Mercator (servicios web) constituye una estrategia de interoperabilidad que opera en dos niveles complementarios:
+
+**Precisión geodésica local:** MAGNA-SIRGAS (EPSG:9377) es el sistema de referencia oficial de Colombia, ajustado al elipsoide GRS80 y materializado mediante la red SIRGAS. Su uso en el almacenamiento local garantiza que las mediciones de área, longitud y posición sean geodésicamente correctas para el territorio nacional, cumpliendo con los estándares del IGAC y siendo compatible con datos catastrales, cartografía oficial y sistemas de información geográfica institucionales.
+
+**Integración con plataformas web:** Web Mercator (EPSG:3857) es el estándar de facto para servicios de mapas en la web, adoptado por Google Maps, OpenStreetMap, Bing Maps y ArcGIS Online. Al exponer los servicios en este CRS, las capas publicadas son directamente consumibles por cualquier cliente web o plataforma SIG sin necesidad de transformaciones adicionales.
+
+**Mecanismo de transformación:** ArcGIS Online gestiona automáticamente la transformación entre MAGNA-SIRGAS y Web Mercator mediante la transformación de datum ITRF2000 → WGS84, con una precisión posicional mejor a 1 metro para el territorio colombiano. Esta transformación transparente permite que los datos locales precisos sean accesibles desde cualquier plataforma global sin pérdida significativa de exactitud posicional.
+
+---
+
+# Conclusiones
+
+El taller permitió desarrollar competencias en la integración entre entornos de escritorio (ArcGIS Pro) y plataformas en la nube (ArcGIS Online), abordando los flujos de trabajo para la publicación de dos tipologías de servicios web: *Feature Layers* para datos operativos editables y *Vector Tile Layers* para cartografía base de alto rendimiento. La correcta configuración del sistema de referencia, los rangos de escala y las propiedades operacionales de cada servicio resultó determinante para garantizar la calidad técnica y la interoperabilidad del producto final.
+
+---
+
+# Referencias
+
+- Esri. (2024). *ArcGIS Pro: Introduction to sharing web layers*. Esri Documentation. <https://pro.arcgis.com/en/pro-app/latest/help/sharing/overview/introduction-to-sharing-web-layers.htm>
+- Esri. (2024). *Vector Tiles in ArcGIS Online*. Esri Documentation. <https://doc.arcgis.com/en/arcgis-online/reference/vector-tiled-layers.htm>
+- IGAC. (2023). *Sistema de Referencia MAGNA-SIRGAS*. Instituto Geográfico Agustín Codazzi. <https://www.igac.gov.co>
+- Posit. (2024). *Quarto Documentation*. <https://quarto.org/docs/guide/>
